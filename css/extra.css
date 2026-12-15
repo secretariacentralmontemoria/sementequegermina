@@ -1,0 +1,22 @@
+/* extra.css — melhorias visuais e componentes das novas áreas */
+.card { transition: box-shadow var(--transition), transform var(--transition); }
+.card:hover { box-shadow: var(--shadow); }
+.kpi { transition: transform var(--transition), box-shadow var(--transition); }
+.kpi:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+.nav__link { transition: background var(--transition), padding var(--transition); }
+.nav__link:hover { padding-inline-start: calc(var(--sp-4) + 4px); }
+.grid--3 { display: grid; gap: var(--sp-3); grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); align-items: end; }
+.campo-row { padding-block: var(--sp-2); border-bottom: 1px dashed var(--border); }
+.cartao-host { margin-bottom: var(--sp-3); }
+.cartao-cv { width: 100%; height: auto; max-width: 28rem; border-radius: 14px; box-shadow: var(--shadow); display: block; }
+.chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-block: var(--sp-3); }
+.chip { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.chip button { font: inherit; font-size: var(--fs-sm); background: none; border: 0; padding: var(--sp-1) var(--sp-3); cursor: pointer; color: var(--text); }
+.chip button:hover { background: var(--primary-soft); }
+.checks { display: grid; gap: var(--sp-2); grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); margin-block: var(--sp-3); }
+.check { display: flex; align-items: center; gap: var(--sp-2); min-height: 2.5rem; }
+.pers { margin-top: var(--sp-4); } .pers summary { cursor: pointer; font-weight: 600; }
+.qk { width: 100%; min-height: 3rem; font: inherit; padding: var(--sp-2) var(--sp-3); border: 2px solid var(--primary); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); margin-bottom: var(--sp-3); }
+.painel-plus { margin-top: var(--sp-4); }
+.num { text-align: end; font-variant-numeric: tabular-nums; }
+@media print { .cartao-host { break-inside: avoid; } }

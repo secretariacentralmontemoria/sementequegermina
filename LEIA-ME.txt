@@ -1,0 +1,17 @@
+Colégio Semente Que Germina — Sistema de Gestão (versão modular)
+
+COMO USAR
+1. Computador: abra uma pasta no terminal e execute  python3 -m http.server 8080  ; abra http://localhost:8080
+   (a instalação como aplicação e as pastas de cópias exigem http://localhost ou https).
+2. Publicar: envie TODA a pasta para o GitHub e active o GitHub Pages (repositório privado recomendado: os dados ficam no navegador, não no repositório).
+3. Instalar: no Chrome/Edge use "Instalar" na barra de endereço (Aparência > Dados e backup também mostra o botão).
+
+NOVIDADES
+- Importar Alunos: Excel/CSV ou colar do Excel, com pré-visualização, validação e duplicados.
+- Gestão do Aluno: matrículas, inscrições, propinas (por intervalo), notas e campo avançado.
+- Multas: percentagem, valor fixo ou valor fixo por dia (Aparência > Regras e valores).
+- Painel: análise avançada com filtros, filtros guardados e indicadores à escolha.
+- Cartões: PVC CR80 (85,6x54 mm), modelo editável, dados da ficha editáveis, QR, lote por classe.
+- Aparência > Dados e backup: pasta partilhada sincronizável (OneDrive/Drive/Dropbox) e instalação.
+- Ctrl+K: pesquisa rápida. O módulo "Cartões de estudante" tem privilégio próprio (Utilizadores).
+Origem no GitHub: vendor/xlsx.full.min.js e vendor/qrcode.min.js (repositório monte-moria).
