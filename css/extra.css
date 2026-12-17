@@ -20,3 +20,7 @@
 .painel-plus { margin-top: var(--sp-4); }
 .num { text-align: end; font-variant-numeric: tabular-nums; }
 @media print { .cartao-host { break-inside: avoid; } }
+
+.grafico { position: relative; height: 22rem; } .grafico--sm { height: 17rem; }
+.grafico canvas { max-width: 100%; }
+.mono, textarea[name="json"] { font-family: ui-monospace, Consolas, monospace; font-size: .85rem; }

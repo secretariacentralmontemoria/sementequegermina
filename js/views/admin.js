@@ -255,6 +255,9 @@
             { name: 'moeda', label: 'Moeda', required: true, value: s.moeda, maxlength: 6, disabled: ro },
             { name: 'anoLetivo', label: 'Ano lectivo actual', required: true, value: s.anoLetivo, pattern: '\\d{4}/\\d{4}', title: 'Formato AAAA/AAAA', disabled: ro },
             { name: 'notaMinima', label: 'Nota mínima para "Apto"', type: 'number', min: 0, max: 100, step: 0.1, required: true, value: s.notaMinima, disabled: ro, hint: 'Média igual ou superior = Apto' },
+            { name: 'notaMaxBase', label: 'Nota máxima — classes iniciais (0–10)', type: 'number', min: 1, max: 100, step: 1, required: true, value: s.notaMaxBase ?? 10, disabled: ro },
+            { name: 'notaMinimaBase', label: 'Nota mínima «Apto» — classes iniciais', type: 'number', min: 0, max: 100, step: 0.1, required: true, value: s.notaMinimaBase ?? 5, disabled: ro },
+            { name: 'classesEscalaBase', label: 'Classes com a escala reduzida (uma por linha)', type: 'textarea', rows: 5, value: (s.classesEscalaBase ?? s.classes.slice(0, 7)).join('\n'), disabled: ro, full: true },
             { name: 'notaMax', label: 'Nota máxima da escala', type: 'number', min: 1, max: 100, step: 1, required: true, value: s.notaMax, disabled: ro },
           ])}
         </section>
@@ -452,6 +455,7 @@
         if (!ui.validate(form)) return;
         const d = ui.readForm(form);
         const s = App.db.settings;
+        if (d.notaMinimaBase > d.notaMaxBase) { ui.fieldError(form, 'notaMinimaBase', 'A nota mínima não pode ser superior à máxima.'); return; }
         if (d.notaMinima > d.notaMax) { ui.fieldError(form, 'notaMinima', 'A nota mínima não pode ser superior à máxima.'); return; }
         const precos = {};
         for (const [i, c] of s.classes.entries()) {
@@ -463,7 +467,7 @@
           }
         }
         Object.assign(s, {
-          moeda: d.moeda, anoLetivo: d.anoLetivo, notaMinima: d.notaMinima, notaMax: d.notaMax,
+          moeda: d.moeda, anoLetivo: d.anoLetivo, notaMinima: d.notaMinima, notaMax: d.notaMax, notaMaxBase: d.notaMaxBase, notaMinimaBase: d.notaMinimaBase, classesEscalaBase: String(d.classesEscalaBase || '').split('\n').map((x) => x.trim()).filter((x) => s.classes.includes(x)),
           diaLimite: Math.round(d.diaLimite), mesesApos: Number(d.mesesApos) || 0,
           multaPerc: d.multaPerc ?? 0, multaTipo: ['perc', 'fixo', 'dia'].includes(d.multaTipo) ? d.multaTipo : 'perc', multaFixo: u.round2(d.multaFixo ?? 0), inssPerc: d.inssPerc ?? 0, saldoInicial: u.round2(d.saldoInicial ?? 0), precos,
         });

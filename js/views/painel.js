@@ -30,7 +30,7 @@
       if (verFin) {
         atrasos = biz.alertasAtraso();
         const mes = currentMonth();
-        const recebidoMes = App.u.sum(db.pagamentos.filter((p) => p.estado === 'pago' && (p.dataPag || '').startsWith(mes)), (p) => p.valor);
+        const recebidoMes = App.u.sum(App.biz.entradasPag(`${mes}-01`, `${mes}-31`), (p) => p.valor);
         kpis.push(
           ui.kpi('Recebido este mês', fmtMoney(recebidoMes), { icon: 'cash', sub: fmtMonth(mes) }),
           ui.kpi('Pagamentos em atraso', String(atrasos.length), { icon: 'alert', kind: atrasos.length ? 'danger' : 'default', sub: fmtMoney(App.u.sum(atrasos, (x) => x.p.valor)) }),

@@ -276,6 +276,9 @@
       mesesApos: 1,
       notaMinima: 10,
       notaMax: 20,
+      notaMaxBase: 10,
+      notaMinimaBase: 5,
+      classesEscalaBase: CLASSES.slice(0, 7),
       multaPerc: 10,
       multaTipo: 'perc',
       multaFixo: 0,
@@ -511,15 +514,47 @@
     return p.dataVenc || '';
   };
 
+  /** Valor já pago (soma das parcelas; lançamentos antigos pagos contam pelo valor total). */
+  const valorPago = (p) => (p.parcelas?.length ? sum(p.parcelas, (x) => x.valor) : (p.estado === 'pago' ? Number(p.valor) || 0 : 0));
+  /** Valor que ainda falta pagar. */
+  const restante = (p) => Math.max(0, round2((Number(p.valor) || 0) - valorPago(p)));
+
+  /** Regista um pagamento (total ou parcial): os valores acumulam até quitar o lançamento. */
+  const registarPagamento = (p, { valor, data, metodo, obs = '' }) => {
+    const v = round2(valor);
+    if (!(v > 0)) throw new Error('Indique um valor maior que zero.');
+    if (v > restante(p) + 0.004) throw new Error(`O valor excede o que falta pagar (${fmtMoney(restante(p))}).`);
+    if (!p.parcelas) p.parcelas = (p.estado === 'pago' && p.valor) ? [{ id: uid(), data: p.dataPag, valor: Number(p.valor), metodo: p.metodo || '', recibo: p.recibo || '', recebidoPor: p.recebidoPor || '' }] : [];
+    const recibo = nextRecibo();
+    p.parcelas.push({ id: uid(), data, valor: v, metodo, recibo, recebidoPor: App.user?.nome || '', obs: clean(obs, 200) });
+    Object.assign(p, { recibo, metodo, dataPag: data, recebidoPor: App.user?.nome || '' });
+    if (obs) p.obs = clean(obs, 200);
+    const quitado = restante(p) <= 0.004;
+    p.estado = quitado ? 'pago' : 'pendente';
+    return { recibo, quitado, restante: restante(p) };
+  };
+
+  /** Todas as entradas (parcelas ou pagamentos únicos) num período. */
+  const entradasPag = (de = '', ate = '') => {
+    const inR = (d) => !!d && (!de || d >= de) && (!ate || d <= ate);
+    const out = [];
+    App.db.pagamentos.forEach((p) => {
+      if (p.parcelas?.length) p.parcelas.forEach((x) => { if (inR(x.data)) out.push({ ...p, valor: x.valor, dataPag: x.data, metodo: x.metodo, recibo: x.recibo, recebidoPor: x.recebidoPor, parcial: true }); });
+      else if (p.estado === 'pago' && inR(p.dataPag)) out.push(p);
+    });
+    return out;
+  };
+
   const estadoPagamento = (p) => {
     if (p.estado === 'pago') return { k: 'pago', l: 'Pago', dias: 0 };
+    const parc = valorPago(p) > 0 ? `Parcial ${fmtMoney(valorPago(p))} · ` : '';
     const prazo = prazoPagamento(p);
     const hoje = today();
     if (prazo && hoje > prazo) {
       const dias = daysBetween(prazo, hoje);
-      return { k: 'atraso', l: `Em atraso (${dias} dia${dias === 1 ? '' : 's'})`, dias };
+      return { k: 'atraso', l: `${parc}Em atraso (${dias} dia${dias === 1 ? '' : 's'})`, dias };
     }
-    return { k: 'pendente', l: 'Pendente', dias: 0 };
+    return { k: 'pendente', l: `${parc}Pendente`.replace(' · Pendente', ' · Pendente'), dias: 0 };
   };
 
   const alertasAtraso = () => App.db.pagamentos
@@ -563,9 +598,9 @@
     const pend = ps.filter((p) => p.estado !== 'pago');
     const atr = pend.filter((p) => estadoPagamento(p).k === 'atraso');
     return {
-      pago: sum(pagos, (p) => p.valor),
-      pendente: sum(pend, (p) => p.valor),
-      atraso: sum(atr, (p) => p.valor),
+      pago: sum(ps, (p) => valorPago(p)),
+      pendente: sum(pend, (p) => restante(p)),
+      atraso: sum(atr, (p) => restante(p)),
       nAtraso: atr.length,
     };
   };
@@ -578,9 +613,18 @@
     return ns.length ? round2(ns.reduce((t, n) => t + n.valor, 0) / ns.length) : null;
   };
 
-  const situacao = (media) => {
+  /** Escala de notas por classe: Iniciação à 6ª classe usam 0–10 (configurável em Regras). */
+  const escalaDe = (classe) => {
+    const s = App.db.settings;
+    const base = (s.classesEscalaBase ?? CLASSES.slice(0, 7)).includes(classe);
+    return base
+      ? { max: Number(s.notaMaxBase) || 10, min: Number(s.notaMinimaBase) || 5, base: true }
+      : { max: Number(s.notaMax) || 20, min: Number(s.notaMinima) || 10, base: false };
+  };
+
+  const situacao = (media, classe) => {
     if (media == null) return { k: 'na', l: 'Sem notas' };
-    return media >= Number(App.db.settings.notaMinima) ? { k: 'apto', l: 'Apto' } : { k: 'nao', l: 'Não apto' };
+    return media >= escalaDe(classe).min ? { k: 'apto', l: 'Apto' } : { k: 'nao', l: 'Não apto' };
   };
 
   const resumoAluno = (aluno, ano = App.db.settings.anoLetivo, periodo = '') => {
@@ -591,18 +635,18 @@
       const porPer = {};
       s.periodos.forEach((p) => { porPer[p] = notas.find((x) => x.disciplina === d && x.periodo === p) || null; });
       const media = mediaDisc(aluno.id, d, ano, periodo);
-      return { disciplina: d, porPer, media, sit: situacao(media) };
+      return { disciplina: d, porPer, media, sit: situacao(media, aluno.classe) };
     });
     const com = linhas.filter((l) => l.media != null);
     const mediaGeral = com.length ? round2(com.reduce((t, l) => t + l.media, 0) / com.length) : null;
     const negativas = com.filter((l) => l.sit.k === 'nao').length;
-    return { linhas, mediaGeral, negativas, sit: situacao(mediaGeral) };
+    return { linhas, mediaGeral, negativas, sit: situacao(mediaGeral, aluno.classe) };
   };
 
   /* Finanças */
   const movimentos = (de = '', ate = '') => {
     const inR = (d) => !!d && (!de || d >= de) && (!ate || d <= ate);
-    const entradas = App.db.pagamentos.filter((p) => p.estado === 'pago' && inR(p.dataPag));
+    const entradas = entradasPag(de, ate);
     const salarios = App.db.salarios.filter((x) => x.estado === 'pago' && inR(x.dataPag));
     const despesas = App.db.despesas.filter((d) => inR(d.data));
     const tE = sum(entradas, (p) => p.valor);
@@ -686,7 +730,7 @@
   App.require = require;
   App.biz = {
     alunoById, funcById, nextCodigo, nextRecibo, prazoPagamento, estadoPagamento, alertasAtraso, descricaoRegra,
-    lancar, financeiroAluno, notasDe, mediaDisc, situacao, resumoAluno, movimentos, saldoCaixa, calcSalario, eventosEntre,
+    lancar, financeiroAluno, notasDe, mediaDisc, situacao, escalaDe, valorPago, restante, registarPagamento, entradasPag, resumoAluno, movimentos, saldoCaixa, calcSalario, eventosEntre,
   };
 })();
 

@@ -15,14 +15,14 @@
     const pagos = noPeriodo.filter((p) => p.estado === 'pago'); const abertos = noPeriodo.filter((p) => p.estado !== 'pago');
     const emAtraso = abertos.filter((p) => biz.estadoPagamento(p).k === 'atraso');
     const soma = (l) => u.sum(l, (p) => p.valor);
-    const total = soma(noPeriodo);
+    const total = soma(noPeriodo); const pagoT = u.sum(noPeriodo, (p) => biz.valorPago(p));
     return { alunos, v: { inscritos: String(alunos.length), insc: String(pagos.filter((p) => p.categoria === 'inscricao').length), mat: String(pagos.filter((p) => p.categoria === 'matricula').length),
-      entrada: u.fmtMoney(soma(pagos)), pend: u.fmtMoney(soma(abertos)), atraso: u.fmtMoney(soma(emAtraso)), cobranca: total ? `${Math.round(soma(pagos) / total * 100)}%` : '—', multas: u.fmtMoney(soma(pagos.filter((p) => p.categoria === 'multa'))) }, pagos, noPeriodo };
+      entrada: u.fmtMoney(pagoT), pend: u.fmtMoney(u.sum(noPeriodo, (p) => biz.restante(p))), atraso: u.fmtMoney(u.sum(emAtraso, (p) => biz.restante(p))), cobranca: total ? `${Math.round(pagoT / total * 100)}%` : '—', multas: u.fmtMoney(u.sum(noPeriodo.filter((p) => p.categoria === 'multa'), (p) => biz.valorPago(p))) }, pagos, noPeriodo };
   };
 
   const secao = () => {
     const s = App.db.settings; const pr = pref(); const r = calcular();
-    const porClasse = s.classes.map((c) => { const al = r.alunos.filter((a) => a.classe === c); const ids = new Set(al.map((a) => a.id)); return { c, n: al.length, rec: u.sum(r.pagos.filter((p) => ids.has(p.alunoId)), (p) => p.valor), at: r.noPeriodo.filter((p) => ids.has(p.alunoId) && p.estado !== 'pago' && biz.estadoPagamento(p).k === 'atraso').length }; }).filter((x) => x.n);
+    const porClasse = s.classes.map((c) => { const al = r.alunos.filter((a) => a.classe === c); const ids = new Set(al.map((a) => a.id)); return { c, n: al.length, rec: u.sum(r.noPeriodo.filter((p) => ids.has(p.alunoId)), (p) => biz.valorPago(p)), at: r.noPeriodo.filter((p) => ids.has(p.alunoId) && p.estado !== 'pago' && biz.estadoPagamento(p).k === 'atraso').length }; }).filter((x) => x.n);
     const opt = (v) => (Array.isArray(v) ? v : []);
     return `<section class="card painel-plus" aria-labelledby="h-adv"><div class="card__head"><h2 id="h-adv">Análise avançada</h2></div>
       <form data-form="pFiltros" class="filtros">${ui.fields([

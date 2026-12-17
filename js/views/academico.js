@@ -41,11 +41,12 @@
     return 'nova';
   };
 
+  const classeCtx = () => { const st = App.views.academico.state; return st.classe || App.biz.alunoById(st.alunoId)?.classe || ''; };
   const parseNota = (v) => {
     const s = String(v ?? '').trim().replace(',', '.');
     if (s === '') return { vazio: true };
     const n = Number(s);
-    const max = Number(App.db.settings.notaMax) || 20;
+    const max = App.biz.escalaDe(classeCtx()).max;
     if (!Number.isFinite(n) || n < 0 || n > max) return { erro: `Nota inválida (0 a ${max}).` };
     return { valor: Math.round(n * 10) / 10 };
   };
@@ -66,7 +67,7 @@
       }[this.state.sub]();
 
       el.innerHTML = `
-        ${ui.pageHead('Académico', `Ano lectivo ${this.state.ano} · Apto com média ≥ ${s.notaMinima} valores (escala 0–${s.notaMax})`)}
+        ${ui.pageHead('Académico', `Ano lectivo ${this.state.ano} · Apto com média ≥ ${s.notaMinima} valores (escala 0–${s.notaMax}; 0–${s.notaMaxBase ?? 10} até à 6ª classe)`)}
         ${ui.tabs(SUBS, this.state.sub)}
         ${ui.panel(this.state.sub, body)}`;
     },
@@ -81,7 +82,7 @@
       const podeLancar = App.can('academico', 2);
       const podeEliminar = App.can('academico', 3);
       const lista = pronto ? alunosDaTurma(st.classe, st.turma) : [];
-      const max = Number(s.notaMax) || 20;
+      const max = biz.escalaDe(st.classe).max;
 
       const filtros = `
         <form class="card filters" data-form="noop" aria-label="Seleccionar turma e disciplina">
@@ -122,7 +123,7 @@
                 label: 'Situação',
                 html: (a) => {
                   const n = findNota(a.id, st.disciplina, st.periodo, st.ano);
-                  const sit = biz.situacao(n ? n.valor : null);
+                  const sit = biz.situacao(n ? n.valor : null, st.classe);
                   return `<span id="sit-${esc(a.id)}">${ui.badge(sit.l, sit.k)}</span>`;
                 },
               },
@@ -274,7 +275,7 @@
         el.setAttribute('aria-invalid', r.erro ? 'true' : 'false');
         if (!cell) return;
         if (r.erro) { cell.innerHTML = ui.badge('Inválida', 'danger'); return; }
-        const sit = biz.situacao(r.vazio ? null : r.valor);
+        const sit = biz.situacao(r.vazio ? null : r.valor, classeCtx());
         cell.innerHTML = ui.badge(sit.l, sit.k);
       },
     },
@@ -404,7 +405,7 @@
         const linhas = s.periodos.map((p, i) => {
           const n = findNota(a.id, disc, p, this.state.ano);
           return ui.fields([
-            { name: `p_${i}`, label: `${p} — nota (0–${s.notaMax})`, type: 'number', min: 0, max: s.notaMax, step: 0.1, value: n ? n.valor : '' },
+            { name: `p_${i}`, label: `${p} — nota (0–${biz.escalaDe(a.classe).max})`, type: 'number', min: 0, max: biz.escalaDe(a.classe).max, step: 0.1, value: n ? n.valor : '' },
             { name: `d_${i}`, label: `${p} — data da prova`, type: 'date', value: n?.dataProva || '' },
           ]);
         }).join('');

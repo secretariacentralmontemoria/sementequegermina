@@ -26,7 +26,7 @@
         ${ui.dl([
           ['Aluno', a.nome], ['Nº de processo', a.codigo], ['Classe', `${a.classe || ''} ${a.turma || ''}`],
           ['Encarregado', a.encNome], ['Categoria', CAT[p.categoria] || p.categoria], ['Referência', refLabel(p)],
-          ['Valor pago', u.fmtMoney(p.valor)], ['Data de pagamento', u.fmtDate(p.dataPag)], ['Método', p.metodo],
+          ['Valor deste pagamento', u.fmtMoney(p.valor)], ['Total pago até agora', u.fmtMoney(biz.valorPago(p))], ['Valor em falta', u.fmtMoney(biz.restante(p))], ['Data de pagamento', u.fmtDate(p.dataPag)], ['Método', p.metodo],
         ])}
         ${p.obs ? `<p>Obs.: ${esc(p.obs)}</p>` : ''}
         <p class="small">Recebido por: ${esc(p.recebidoPor || App.user?.nome || '')}</p>
@@ -84,7 +84,7 @@
       const pode2 = App.can('financeiro', 2);
       const pode3 = App.can('financeiro', 3);
       const total = u.sum(lista, (x) => x.p.valor);
-      const pago = u.sum(lista.filter((x) => x.e.k === 'pago'), (x) => x.p.valor);
+      const pago = u.sum(lista, (x) => biz.valorPago(x.p));
       return `
         <form class="card filters" data-form="noop" role="search" aria-label="Filtrar lançamentos">
           ${ui.field({ name: 'q', label: 'Pesquisar aluno / recibo', type: 'search', value: st.q, input: 'filtro' })}
@@ -144,7 +144,7 @@
         <div class="kpis">
           ${ui.kpi('Alunos com atraso', String(porAluno.size), { kind: porAluno.size ? 'danger' : 'default', icon: 'users' })}
           ${ui.kpi('Pagamentos em atraso', String(alertas.length), { kind: 'warning', icon: 'alert' })}
-          ${ui.kpi('Valor em atraso', u.fmtMoney(u.sum(alertas, (x) => x.p.valor)), { kind: 'danger', icon: 'wallet' })}
+          ${ui.kpi('Valor em atraso', u.fmtMoney(u.sum(alertas, (x) => biz.restante(x.p))), { kind: 'danger', icon: 'wallet' })}
         </div>
         ${pode2 && semMulta.length ? `<div class="btn-row">${ui.btn(`Aplicar multa a todos (${semMulta.length})`, 'multaTodos', { kind: 'accent', icon: 'alert' })}</div><br>` : ''}
         ${porAluno.size ? [...porAluno.values()].map(({ a, itens }) => `
@@ -225,7 +225,7 @@
       return `<form data-form="confirmarPagamento" data-id="${esc(p.id)}" novalidate>
         <p><strong>${esc(a?.nome || '')}</strong> · ${esc(CAT[p.categoria] || p.categoria)} ${esc(refLabel(p))}</p>
         ${ui.fields([
-          { name: 'valor', label: `Valor recebido (${s.moeda})`, type: 'number', min: 0.01, step: 0.01, required: true, value: p.valor },
+          { name: 'valor', label: `Valor recebido (${s.moeda}) — falta ${u.fmtMoney(biz.restante(p))}`, type: 'number', min: 0.01, step: 0.01, required: true, value: biz.restante(p) },
           { name: 'dataPag', label: 'Data de pagamento', type: 'date', required: true, value: u.today(), max: u.today() },
           { name: 'metodo', label: 'Método', type: 'select', options: s.metodosPag, required: true, value: s.metodosPag[0] },
           { name: 'obs', label: 'Observações', value: p.obs, full: true },
@@ -302,12 +302,12 @@
         if (!p) throw new Error('Lançamento não encontrado.');
         if (p.estado === 'pago') throw new Error('Este lançamento já está pago.');
         if (d.dataPag > u.today()) { ui.fieldError(form, 'dataPag', 'A data não pode estar no futuro.'); return; }
-        Object.assign(p, { estado: 'pago', valor: u.round2(d.valor), dataPag: d.dataPag, metodo: d.metodo, obs: d.obs, recibo: p.recibo || biz.nextRecibo(), recebidoPor: App.user.nome });
+        const res = biz.registarPagamento(p, { valor: d.valor, data: d.dataPag, metodo: d.metodo, obs: d.obs });
         const a = biz.alunoById(p.alunoId);
         App.log(`Registou pagamento ${p.recibo} de ${a?.nome} (${u.fmtMoney(p.valor)})`);
         if (!App.save()) return;
         ui.closeModal();
-        ui.toast(`Pagamento registado · recibo ${p.recibo}.`, 'success');
+        ui.toast(res.quitado ? `Pagamento registado e quitado · recibo ${p.recibo}.` : `Pagamento parcial registado · falta ${u.fmtMoney(res.restante)}.`, 'success');
         App.refresh();
         if (d.imprimir) ui.printHTML('Recibo de pagamento', reciboHTML(p));
       },
@@ -466,8 +466,8 @@
           ${ui.kpi('Entradas no período', u.fmtMoney(m.tE), { icon: 'cash', kind: 'info' })}
           ${ui.kpi('Saídas no período', u.fmtMoney(m.saidas), { icon: 'receipt', kind: 'warning', sub: `Salários ${u.fmtMoney(m.tS)} · Despesas ${u.fmtMoney(m.tD)}` })}
           ${ui.kpi('Resultado do período', u.fmtMoney(m.resultado), { kind: m.resultado < 0 ? 'danger' : 'default' })}
-          ${ui.kpi('Por receber', u.fmtMoney(u.sum(pend, (p) => p.valor)), { kind: 'warning', sub: `${pend.length} lançamento(s)` })}
-          ${ui.kpi('Em atraso', u.fmtMoney(u.sum(atr, (x) => x.p.valor)), { kind: 'danger', sub: `${atr.length} lançamento(s)` })}
+          ${ui.kpi('Por receber', u.fmtMoney(u.sum(pend, (p) => biz.restante(p))), { kind: 'warning', sub: `${pend.length} lançamento(s)` })}
+          ${ui.kpi('Em atraso', u.fmtMoney(u.sum(atr, (x) => biz.restante(x.p))), { kind: 'danger', sub: `${atr.length} lançamento(s)` })}
         </div>
         <div class="grid grid--2">
           <section class="card">
